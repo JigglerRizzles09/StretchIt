@@ -105,6 +105,8 @@
 </div>
 
 <script>
+const BACKEND = 'https://stretchit.onrender.com';
+
 const fileInput     = document.getElementById('file-input');
 const dropzone      = document.getElementById('dropzone');
 const cardControls  = document.getElementById('card-controls');
@@ -204,7 +206,7 @@ stretchBtn.addEventListener('click', async () => {
     form.append('height', th);
     await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', '/stretch');
+      xhr.open('POST', `${BACKEND}/stretch`);
       xhr.upload.onprogress = e => {
         if (e.lengthComputable) {
           const pct = Math.round((e.loaded / e.total) * 40);
@@ -250,5 +252,3 @@ stretchBtn.addEventListener('click', async () => {
 </script>
 </body>
 </html>
-
-
