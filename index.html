@@ -54,6 +54,13 @@
   .progress-label { font-family:'Space Mono',monospace; font-size:0.75rem; color:var(--muted); margin-top:8px; text-align:center; }
   .error-msg { background:#1a0a10; border:1px solid var(--danger); border-radius:8px; color:var(--danger); padding:12px 16px; font-size:0.85rem; margin-top:12px; display:none; line-height:1.5; word-break:break-word; }
   .success-msg { background:#0a1a0a; border:1px solid #16a34a; border-radius:8px; color:#4ade80; padding:12px 16px; font-size:0.85rem; margin-top:12px; display:none; }
+  .server-status { font-family:'Space Mono',monospace; font-size:0.72rem; padding:4px 10px; border-radius:20px; margin-bottom:16px; display:inline-flex; align-items:center; gap:6px; }
+  .server-status.waking { background:#1a1a0a; border:1px solid #ca8a04; color:#ca8a04; }
+  .server-status.ready { background:#0a1a0a; border:1px solid #16a34a; color:#16a34a; }
+  .server-status.error { background:#1a0a10; border:1px solid var(--danger); color:var(--danger); }
+  .dot { width:6px; height:6px; border-radius:50%; background:currentColor; animation:pulse 1.2s infinite; }
+  .server-status.ready .dot, .server-status.error .dot { animation:none; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
 </style>
 </head>
 <body>
@@ -63,6 +70,7 @@
 </header>
 
 <div class="card">
+  <div id="server-status" class="server-status waking"><span class="dot"></span> Waking up server…</div>
   <div class="card-title">01 — Pick a file</div>
   <div class="dropzone" id="dropzone">
     <input type="file" id="file-input" accept="video/*,image/*">
@@ -120,8 +128,30 @@ const progressFill  = document.getElementById('progress-fill');
 const progressLabel = document.getElementById('progress-label');
 const errorMsg      = document.getElementById('error-msg');
 const successMsg    = document.getElementById('success-msg');
+const serverStatus  = document.getElementById('server-status');
 
-let currentFile = null, currentType = null, exporting = false;
+let currentFile = null, currentType = null, exporting = false, serverReady = false;
+
+// Wake up server on page load
+async function wakeServer() {
+  let attempts = 0;
+  while (attempts < 10) {
+    try {
+      const res = await fetch(`${BACKEND}/ping`, { signal: AbortSignal.timeout(10000) });
+      if (res.ok) {
+        serverReady = true;
+        serverStatus.className = 'server-status ready';
+        serverStatus.innerHTML = '<span class="dot"></span> Server ready';
+        return;
+      }
+    } catch(e) {}
+    attempts++;
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  serverStatus.className = 'server-status error';
+  serverStatus.innerHTML = '<span class="dot"></span> Server offline — try refreshing';
+}
+wakeServer();
 
 dropzone.addEventListener('dragover', e => { if (exporting) return; e.preventDefault(); dropzone.classList.add('dragover'); });
 dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
@@ -144,7 +174,7 @@ function handleFile(file) {
       previewWrap.appendChild(img);
       showInfo(file.name, img.naturalWidth, img.naturalHeight);
       outW.value = img.naturalWidth; outH.value = img.naturalHeight;
-      stretchBtn.disabled = false; clearActive();
+      stretchBtn.disabled = !serverReady; clearActive();
     };
     img.src = url;
   } else {
@@ -155,7 +185,7 @@ function handleFile(file) {
       previewWrap.appendChild(vid); vid.play();
       showInfo(file.name, vid.videoWidth, vid.videoHeight);
       outW.value = vid.videoWidth; outH.value = vid.videoHeight;
-      stretchBtn.disabled = false; clearActive();
+      stretchBtn.disabled = !serverReady; clearActive();
     };
   }
   cardControls.style.display = 'block';
@@ -233,7 +263,7 @@ stretchBtn.addEventListener('click', async () => {
           catch { reject(new Error(`Server error ${xhr.status}`)); }
         }
       };
-      xhr.onerror = () => reject(new Error('Network error — is the server running?'));
+      xhr.onerror = () => reject(new Error('Network error'));
       xhr.responseType = 'arraybuffer';
       let fakePct = 40;
       const fakeInterval = setInterval(() => {

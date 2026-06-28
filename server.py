@@ -7,6 +7,10 @@ app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024 * 1024
 ALLOWED_VIDEO = {'.mp4', '.mov', '.webm', '.mkv', '.avi', '.flv', '.m4v', '.wmv'}
 ALLOWED_IMAGE = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tiff'}
 
+@app.route('/ping')
+def ping():
+    return jsonify({'status': 'ok'})
+
 @app.route('/')
 def index():
     return send_file('index.html')
@@ -70,7 +74,6 @@ def stretch():
         return send_file(out_path, mimetype=mime, as_attachment=True, download_name=f'stretched_{tw}x{th}{out_ext}')
 
 if __name__ == '__main__':
-    print('StretchIt running at http://localhost:8080')
-    app.run(host='0.0.0.0', port=8080, debug=False)
-
-
+    port = int(os.environ.get('PORT', 8080))
+    print(f'StretchIt running at http://localhost:{port}')
+    app.run(host='0.0.0.0', port=port, debug=False)
